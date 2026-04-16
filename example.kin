@@ -1,0 +1,32 @@
+domain Escrow;
+
+role ADMIN;
+role ORACLE;
+
+state PENDING;
+state ESCROWED;
+state COMPLETED;
+
+service Oracle {
+    timeout: 100 blocks;
+}
+
+condition is_valid_price(price: ratio, minimum: ratio) {
+    assert(price >= minimum);
+    assert(price != 0);
+}
+
+transition initiate(deposit: asset, buyer: party, seller: party, is_urgent: ratio) 
+from PENDING to ESCROWED 
+restricted_to ADMIN {
+    if (is_urgent > 50%) {
+        Oracle.request(deposit, 200).from(buyer);
+    } else {
+        Oracle.request(deposit, 100).from(buyer);
+    }
+}
+
+transition resolve_oracle(deposit: asset, seller: party)
+from Oracle.response to COMPLETED {
+    transfer(deposit, 100).from(req.requester).to(seller);
+}
